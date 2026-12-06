@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SignBridge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #e9efec;
+  --surface: #ffffff;
+  --stage: #f3f6f4;
+  --ink: #1d2b36;
+  --muted: #5b6b74;
+  --line: #c9d4cf;
+  --accent: #0f6e6e;
+  --accent-ink: #ffffff;
+  --mark: #e8b33a;
+  --danger: #b4443a;
+  color-scheme: light;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121a1f; --surface: #1b252c; --stage: #162027; --ink: #e6eef0; --muted: #9aabb3;
+    --line: #2e3c45; --accent: #4fb8b0; --accent-ink: #0d1a1a; --danger: #e07a70; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121a1f; --surface: #1b252c; --stage: #162027; --ink: #e6eef0; --muted: #9aabb3;
+  --line: #2e3c45; --accent: #4fb8b0; --accent-ink: #0d1a1a; --danger: #e07a70; color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 17px; line-height: 1.5;
+}
+main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; }
+header h1 { font-size: clamp(2.2rem, 5vw, 3.2rem); line-height: 1; margin: 0 0 6px; letter-spacing: -0.02em; }
+header p { margin: 0; color: var(--muted); max-width: 60ch; }
+.tabs { display: flex; gap: 6px; background: var(--surface); border: 2px solid var(--line); border-radius: 12px; padding: 4px; }
+.tabs button { border: none; background: none; padding: 8px 14px; border-radius: 8px; }
+.tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+
+.layout { margin-top: 24px; display: grid; grid-template-columns: 1fr minmax(280px, 360px); gap: 24px; align-items: start; }
+@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+[hidden] { display: none !important; }
+
+.stage {
+  position: relative; background: var(--stage); border: 2px solid var(--line); border-radius: 14px;
+  overflow: hidden; aspect-ratio: 5 / 6; max-height: 80vh; width: 100%; touch-action: none; cursor: grab;
+}
+.stage:active { cursor: grabbing; }
+.stage canvas { display: block; width: 100%; height: 100%; }
+.overlay-top { position: absolute; left: 16px; right: 16px; top: 12px; display: flex; justify-content: space-between; align-items: start; pointer-events: none; }
+.now-sign { font-size: clamp(1.6rem, 4.5vw, 2.6rem); font-weight: 700; line-height: 1.05; }
+.now-kind { font-size: 0.9rem; color: var(--muted); }
+.stage-hint { position: absolute; right: 14px; bottom: 10px; font-size: 0.85rem; color: var(--muted); pointer-events: none; }
+
+.panel { display: grid; gap: 18px; }
+.card { background: var(--surface); border: 2px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 10px; }
+.card h2 { margin: 0; font-size: 1.05rem; }
+.label { font-weight: 700; }
+.muted { color: var(--muted); font-size: 0.92rem; }
+textarea {
+  width: 100%; min-height: 84px; resize: vertical; font: inherit; font-size: 1.1rem; padding: 10px 12px;
+  border: 2px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink);
+}
+textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+button, select {
+  font: inherit; font-weight: 700; border: 2px solid var(--line); background: var(--surface); color: var(--ink);
+  border-radius: 8px; padding: 8px 12px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.grow { flex: 1; }
+button.live { background: var(--danger); border-color: var(--danger); color: #fff; }
+button:disabled { opacity: 0.45; cursor: default; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { font-size: 0.88rem; padding: 5px 10px; font-weight: 400; }
+.speed-row { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.92rem; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.toggle { display: flex; align-items: center; gap: 8px; font-size: 0.95rem; }
+.toggle input { accent-color: var(--accent); width: 18px; height: 18px; }
+
+.gloss { display: flex; flex-wrap: wrap; gap: 6px; }
+.gloss span {
+  font-weight: 700; font-size: 0.95rem; padding: 3px 8px; border-radius: 6px; border: 2px solid var(--line);
+  letter-spacing: 0.03em; cursor: pointer;
+}
+.gloss span.fs { border-style: dashed; color: var(--muted); }
+.gloss span.active { background: var(--mark); border-color: var(--mark); color: #1d2b36; }
+.gloss .q { border: none; padding: 3px 2px; cursor: default; color: var(--muted); }
+details summary { cursor: pointer; font-weight: 700; }
+.signlist { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.signlist button { font-size: 0.8rem; padding: 3px 8px; font-weight: 400; }
+
+.cam-stage { position: relative; background: #0d1418; border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3; border: 2px solid var(--line); }
+.cam-stage video, .cam-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.cam-msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #c9d6dc; padding: 24px; }
+.cam-badge { position: absolute; left: 14px; top: 10px; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.7); }
+.cam-badge .big { font-size: clamp(2rem, 6vw, 3.6rem); font-weight: 700; line-height: 1; }
+.cam-badge .small { font-size: 0.95rem; opacity: 0.9; }
+.countdown { position: absolute; inset: 0; display: grid; place-items: center; font-size: 6rem; font-weight: 700; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.6); pointer-events: none; }
+.bars { display: grid; gap: 6px; }
+.bar { display: grid; grid-template-columns: 7.5em 1fr 3em; gap: 8px; align-items: center; font-size: 0.92rem; }
+.bar .track { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.bar .fill { height: 100%; background: var(--accent); }
+.output { min-height: 3.2em; font-size: 1.35rem; font-weight: 700; padding: 8px 10px; border: 2px solid var(--line); border-radius: 10px; word-break: break-word; }
+.output .pending { color: var(--accent); text-decoration: underline; }
+.counts { font-size: 0.85rem; color: var(--muted); max-height: 7.5em; overflow: auto; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>SignBridge</h1>
+      <p>Text or speech in, ASL out from a two‑handed signing avatar. Or sign to your webcam and hear it spoken back.</p>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabTranslate" aria-selected="true">Speak / Type → Sign</button>
+      <button role="tab" id="tabRecognize" aria-selected="false">Sign → Text &amp; Speech</button>
+    </div>
+  </header>
+
+  <section id="paneTranslate" class="layout">
+    <div class="stage" id="stage">
+      <canvas id="canvas" aria-label="Signing avatar"></canvas>
+      <div class="overlay-top">
+        <div><div class="now-sign" id="nowSign"></div><div class="now-kind" id="nowKind"></div></div>
+      </div>
+      <div class="stage-hint">Drag to rotate</div>
+    </div>
+
+    <div class="panel">
+      <div class="card">
+        <label class="label" for="text">Say or type something</label>
+        <textarea id="text" spellcheck="false" placeholder="Hello, how are you?">Hello, how are you? What is your name?</textarea>
+        <div class="row">
+          <button id="mic" title="Speak instead of typing">🎙 Speak</button>
+          <button id="signBtn" class="primary grow">Sign it</button>
+        </div>
+        <div class="muted" id="micStatus"></div>
+        <div class="chips" id="phrases"></div>
+      </div>
+
+      <div class="card">
+        <div class="label">ASL gloss</div>
+        <div class="gloss" id="gloss"></div>
+        <div class="muted">Dashed items are fingerspelled. Click any item to replay from there.</div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <button id="prev" aria-label="Previous sign">◀</button>
+          <button id="play" class="primary grow">Play</button>
+          <button id="next" aria-label="Next sign">▶</button>
+        </div>
+        <div>
+          <div class="speed-row"><label for="speed">Speed</label><span id="speedLabel"></span></div>
+          <input type="range" id="speed" min="1" max="5" step="1" value="3">
+        </div>
+        <label class="toggle"><input type="checkbox" id="skeleton"> Show MediaPipe landmarks</label>
+        <div><button id="resetView">Reset view</button></div>
+        <details>
+          <summary>Signs it knows</summary>
+          <div class="signlist" id="signList"></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section id="paneRecognize" class="layout" hidden>
+    <div>
+      <div class="cam-stage">
+        <video id="video" playsinline muted></video>
+        <canvas id="camCanvas"></canvas>
+        <div class="cam-msg" id="camMsg">Start the camera, then hold a sign in front of it.</div>
+        <div class="cam-badge"><div class="big" id="camGuess"></div><div class="small" id="camSub"></div></div>
+        <div class="countdown" id="countdown"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="card">
+        <div class="row"><button id="camBtn" class="primary grow">Start camera</button></div>
+        <div class="muted" id="camStatus">Uses MediaPipe Hand Landmarker (21 points per hand, up to two hands).</div>
+        <div class="bars" id="bars"></div>
+      </div>
+
+      <div class="card">
+        <div class="label">What you signed</div>
+        <div class="output" id="output"></div>
+        <div class="row">
+          <button id="spaceBtn">Space</button>
+          <button id="backBtn">⌫</button>
+          <button id="clearBtn">Clear</button>
+          <button id="speakBtn" class="primary grow">🔊 Speak</button>
+        </div>
+        <label class="toggle"><input type="checkbox" id="autoSpeak" checked> Speak each word when I lower my hand</label>
+      </div>
+
+      <div class="card">
+        <h2>Teach it your signs</h2>
+        <div class="muted">Built‑in letter shapes are a starting point. A few samples of your own make recognition much more reliable, and are the way to add moving signs like HELLO or THANK YOU.</div>
+        <div class="row">
+          <select id="trainLabel" aria-label="Sign to record"></select>
+          <select id="trainKind" aria-label="Sign type">
+            <option value="static">Still</option>
+            <option value="motion">Moving</option>
+          </select>
+        </div>
+        <div class="row">
+          <button id="recordBtn" class="primary grow">Record sample</button>
+        </div>
+        <div class="counts" id="counts"></div>
+        <div class="row">
+          <button id="exportBtn">Export</button>
+          <button id="importBtn">Import</button>
+          <button id="wipeBtn">Clear samples</button>
+          <input type="file" id="importFile" accept="application/json" hidden>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+const D = Math.PI / 180;
+
+function rotX(a) { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, c, -s, 0, s, c]; }
+function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c]; }
+function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; }
+function axisAngle(u, a) {
+  const [x, y, z] = u, c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+  return [t*x*x + c, t*x*y - s*z, t*x*z + s*y, t*x*y + s*z, t*y*y + c, t*y*z - s*x, t*x*z - s*y, t*y*z + s*x, t*z*z + c];
+}
+function mul(A, B) {
+  const r = new Array(9);
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 3; j++)
+      r[i*3 + j] = A[i*3] * B[j] + A[i*3 + 1] * B[3 + j] + A[i*3 + 2] * B[6 + j];
+  return r;
+}
+function apply(M, v) { return [M[0]*v[0] + M[1]*v[1] + M[2]*v[2], M[3]*v[0] + M[4]*v[1] + M[5]*v[2], M[6]*v[0] + M[7]*v[1] + M[8]*v[2]]; }
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const cross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]];
+const len = a => Math.hypot(a[0], a[1], a[2]);
+const norm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+// right hand in its own frame: palm toward viewer (+z), fingers up (+y), thumb on +x
+const FINGERS = {
+  index:  { mcp: [0.30, 0.95, 0], len: [0.45, 0.27, 0.22], r: 0.085, rest: -4, ids: [5, 6, 7, 8] },
+  middle: { mcp: [0.08, 1.00, 0], len: [0.50, 0.31, 0.23], r: 0.088, rest: 0,  ids: [9, 10, 11, 12] },
+  ring:   { mcp: [-0.14, 0.95, 0], len: [0.46, 0.29, 0.22], r: 0.082, rest: 4,  ids: [13, 14, 15, 16] },
+  pinky:  { mcp: [-0.33, 0.84, 0], len: [0.36, 0.22, 0.19], r: 0.072, rest: 9,  ids: [17, 18, 19, 20] }
+};
+const THUMB = { cmc: [0.24, 0.16, 0.06], len: [0.42, 0.32, 0.27], r: 0.1, bendAxis: [0.35, 0, 0.937] };
+const PIVOT = [0, 0.8, 0];
+const HAND_SCALE = 1.3;
+const FIST = [0, 88, 100, 55];
+
+// finger params are [spread, mcp, pip, dip]; thumb is [swing, forward, mcp, ip]; degrees
+function shape(f, thumb) { return { index: f[0], middle: f[1], ring: f[2], pinky: f[3], thumb }; }
+
+const SHAPES = {
+  REST: shape([[0, 12, 14, 6], [0, 10, 14, 6], [0, 12, 16, 8], [0, 14, 18, 8]], [10, 15, 5, 5]),
+  A: shape([FIST, FIST, FIST, FIST], [38, 15, 0, 0]),
+  B: shape([[4, 0, 0, 0], [0, 0, 0, 0], [-4, 0, 0, 0], [-8, 0, 0, 0]], [34, 0, 68, 70]),
+  C: shape([[3, 35, 45, 25], [0, 35, 45, 25], [-3, 35, 45, 25], [-6, 35, 45, 25]], [10, 55, 15, 15]),
+  D: shape([[0, 0, 0, 0], [0, 55, 85, 45], [0, 58, 85, 45], [0, 60, 80, 40]], [22, 33, 39, 38]),
+  E: shape([[3, 35, 105, 70], [0, 35, 105, 70], [-3, 35, 105, 70], [-6, 35, 105, 70]], [19, 1, 70, 70]),
+  F: shape([[0, 45, 60, 35], [-2, 0, 0, 0], [4, 0, 0, 0], [10, 0, 0, 0]], [43, 37, 0, 2]),
+  G: shape([[0, 0, 0, 0], FIST, FIST, FIST], [42, 20, 0, 0]),
+  H: shape([[4, 0, 0, 0], [0, 0, 0, 0], FIST, FIST], [43, 26, 42, 23]),
+  I: shape([FIST, FIST, FIST, [8, 0, 0, 0]], [38, 30, 1, 70]),
+  K: shape([[-8, 0, 0, 0], [6, 40, 0, 0], [0, 80, 95, 50], [0, 80, 95, 50]], [56, 5, 2, 2]),
+  L: shape([[0, 0, 0, 0], FIST, FIST, FIST], [-40, 5, 0, 0]),
+  M: shape([[0, 70, 85, 30], [0, 72, 85, 30], [0, 72, 85, 30], FIST], [44, 2, 61, 64]),
+  N: shape([[0, 70, 85, 30], [0, 72, 85, 30], FIST, FIST], [21, 7, 70, 70]),
+  O: shape([[3, 50, 80, 50], [0, 50, 80, 50], [-3, 50, 80, 50], [-6, 50, 80, 50]], [50, 37, 0, 2]),
+  R: shape([[10, 0, 0, 0], [-16, 8, 0, 0], FIST, FIST], [43, 26, 42, 22]),
+  S: shape([FIST, FIST, FIST, FIST], [33, 33, 7, 66]),
+  T: shape([[0, 65, 100, 55], FIST, FIST, FIST], [34, 16, 2, 65]),
+  U: shape([[4, 0, 0, 0], [0, 0, 0, 0], FIST, FIST], [48, 26, 28, 39]),
+  V: shape([[-10, 0, 0, 0], [10, 0, 0, 0], FIST, FIST], [41, 26, 51, 8]),
+  W: shape([[-10, 0, 0, 0], [0, 0, 0, 0], [10, 0, 0, 0], FIST], [59, 18, 45, 20]),
+  X: shape([[0, 15, 85, 60], FIST, FIST, FIST], [54, 25, 7, 64]),
+  Y: shape([FIST, FIST, FIST, [15, 0, 0, 0]], [-35, 10, 0, 0]),
+  ONE: shape([[0, 0, 0, 0], FIST, FIST, FIST], [36, 30, 15, 54]),
+  FLAT: shape([[4, 0, 0, 0], [0, 0, 0, 0], [-4, 0, 0, 0], [-8, 0, 0, 0]], [30, 10, 0, 0]),
+  OPEN5: shape([[-8, 0, 0, 0], [0, 0, 0, 0], [8, 0, 0, 0], [16, 0, 0, 0]], [-40, 10, 0, 0]),
+  BENT: shape([[4, 85, 5, 0], [0, 85, 5, 0], [-4, 85, 5, 0], [-8, 85, 5, 0]], [30, 10, 0, 0]),
+  CLAW: shape([[-8, 30, 60, 40], [0, 30, 60, 40], [8, 30, 60, 40], [16, 30, 60, 40]], [-20, 40, 20, 20]),
+  FLATO: shape([[4, 60, 25, 10], [0, 60, 25, 10], [-4, 60, 25, 10], [-8, 60, 25, 10]], [50, 45, 0, 0]),
+  ILY: shape([[0, 0, 0, 0], FIST, FIST, [15, 0, 0, 0]], [-40, 5, 0, 0]),
+  NOOPEN: shape([[4, 0, 0, 0], [0, 0, 0, 0], FIST, FIST], [-20, 30, 0, 0]),
+  NOSHUT: shape([[4, 50, 35, 15], [0, 50, 35, 15], FIST, FIST], [45, 40, 0, 0]),
+  LBENT: shape([[0, 20, 80, 50], FIST, FIST, FIST], [-40, 5, 0, 0])
+};
+
+// letter = handshape plus the hand rotation the alphabet chart uses; J and Z add movement
+const LETTERS = {};
+for (const c of "ABCDEFGHIKLMNORSTUVWXY") LETTERS[c] = { shape: c, rot: [0, 0, 0, 0] };
+Object.assign(LETTERS, {
+  C: { shape: "C", rot: [0, -60, 0, 0] },
+  O: { shape: "O", rot: [0, -60, 0, 0] },
+  G: { shape: "G", rot: [0, 0, 90, 0] },
+  H: { shape: "H", rot: [0, 0, 90, 0] },
+  P: { shape: "K", rot: [70, 0, 80, 0] },
+  Q: { shape: "G", rot: [15, 55, 175, 0] },
+  J: { shape: "I", rot: [0, 0, 0, 0], motion: "J" },
+  Z: { shape: "ONE", rot: [0, 0, 0, 0], motion: "Z" }
+});
+
+function lerpShape(a, b, t) {
+  const mix = (x, y) => x.map((v, i) => v + (y[i] - v) * t);
+  return { index: mix(a.index, b.index), middle: mix(a.middle, b.middle), ring: mix(a.ring, b.ring), pinky: mix(a.pinky, b.pinky), thumb: mix(a.thumb, b.thumb) };
+}
+const lerpArr = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+
+// hand landmarks in the hand's own frame, MediaPipe numbering
+function handLocal(p) {
+  const pts = new Array(21);
+  pts[0] = [0, 0, 0];
+  pts[1] = THUMB.cmc;
+  let R = mul(rotZ((-48 + p.thumb[0]) * D), rotX(p.thumb[1] * D));
+  pts[2] = add(pts[1], apply(R, [0, THUMB.len[0], 0]));
+  R = mul(R, axisAngle(THUMB.bendAxis, p.thumb[2] * D));
+  pts[3] = add(pts[2], apply(R, [0, THUMB.len[1], 0]));
+  R = mul(R, axisAngle(THUMB.bendAxis, p.thumb[3] * D));
+  pts[4] = add(pts[3], apply(R, [0, THUMB.len[2], 0]));
+  for (const name in FINGERS) {
+    const f = FINGERS[name], q = p[name];
+    let M = mul(rotZ((f.rest + q[0]) * D), rotX(q[1] * D));
+    let pos = f.mcp;
+    pts[f.ids[0]] = pos;
+    for (let k = 0; k < 3; k++) {
+      pos = add(pos, apply(M, [0, f.len[k], 0]));
+      pts[f.ids[k + 1]] = pos;
+      if (k < 2) M = mul(M, rotX(q[k + 2] * D));
+    }
+  }
+  return pts;
+}
+
+// rot is [x, y, z, roll]: roll spins the hand about its own finger axis first
+function handMatrix(rot) {
+  return mul(rotY(rot[1] * D), mul(rotX(rot[0] * D), mul(rotZ(rot[2] * D), rotY((rot[3] || 0) * D))));
+}
+
+// place a hand in the world; the left hand is the right hand mirrored across the body midline
+function placeHand(state, side) {
+  const G = handMatrix(state.rot);
+  const pos = [-state.at[0], state.at[1], state.at[2]];
+  const local = handLocal(state.p);
+  const extra = [[-0.3, 0.02, -0.02], [0.3, 0.02, -0.02]];
+  const place = v => {
+    const w = add(scale(apply(G, sub(v, PIVOT)), HAND_SCALE), pos);
+    return side === "L" ? [-w[0], w[1], w[2]] : w;
+  };
+  return { lm: local.map(place), wristA: place(extra[0]), wristB: place(extra[1]) };
+}
+
+// signing-space reference points, measured from each hand's own side (x grows outward)
+const RESTSTATE = { shape: "REST", rot: [0, 90, 180, 0], at: [2.3, -2.6, 0.4] };
+const FS_AT = [1.5, 2.0, 2.4];
+
+const R0 = [0, 0, 0, 0];
+const IN = [0, 180, 0, 0];
+const MIDF = [0, 90, 0, 0];
+const FWDD = [90, 0, 0, 0];
+const FWDU = [-90, 180, 0, 0];
+const DOWNIN = [0, 180, 180, 0];
+const EDGE = [90, 0, 0, 90];
+const TOME = [-90, 0, 0, 180];
+const MIDIN = [180, 0, -90, 0];
+
+const h = (shapeName, rot, at) => ({ shape: shapeName, rot, at });
+
+// each sign is a list of [milliseconds, rightHand, leftHand?]; a missing left hand rests at the side
+const SIGNS = {
+  HELLO: [[0, h("FLAT", [0, -20, 8, 0], [0.9, 4.3, 1.7])], [450, h("FLAT", [0, -35, -5, 0], [2.3, 4.0, 2.9])]],
+  BYE: [[0, h("FLAT", R0, [1.4, 2.8, 2.4])], [200, h("BENT", R0, [1.4, 2.8, 2.4])], [200, h("FLAT", R0, [1.4, 2.8, 2.4])], [200, h("BENT", R0, [1.4, 2.8, 2.4])], [200, h("FLAT", R0, [1.4, 2.8, 2.4])]],
+  YES: [[0, h("S", R0, [1.0, 1.6, 2.6])], [230, h("S", [45, 0, 0, 0], [1.0, 1.5, 2.7])], [230, h("S", R0, [1.0, 1.6, 2.6])], [230, h("S", [45, 0, 0, 0], [1.0, 1.5, 2.7])]],
+  NO: [[0, h("NOOPEN", [20, 0, 0, 0], [1.1, 2.4, 2.6])], [220, h("NOSHUT", [20, 0, 0, 0], [1.1, 2.4, 2.6])], [220, h("NOOPEN", [20, 0, 0, 0], [1.1, 2.4, 2.6])], [220, h("NOSHUT", [20, 0, 0, 0], [1.1, 2.4, 2.6])]],
+  HOW: [[0, h("BENT", [180, 0, 0, 0], [0.45, 1.0, 2.3]), h("BENT", [180, 0, 0, 0], [0.45, 1.0, 2.3])],
+        [500, h("BENT", [80, 0, 0, 180], [0.6, 1.0, 2.7]), h("BENT", [80, 0, 0, 180], [0.6, 1.0, 2.7])]],
+  YOU: [[0, h("ONE", FWDD, [0.8, 1.2, 2.4])], [300, h("ONE", FWDD, [0.6, 1.2, 3.2])]],
+  YOUR: [[0, h("FLAT", R0, [0.8, 1.0, 2.2])], [300, h("FLAT", R0, [0.8, 1.0, 3.0])]],
+  ME: [[0, h("ONE", TOME, [0.25, 0.9, 2.5])], [250, h("ONE", TOME, [0.25, 0.9, 2.0])]],
+  MY: [[0, h("FLAT", IN, [0.1, 0.8, 1.5])], [250, h("FLAT", IN, [0.1, 0.8, 1.15])]],
+  WHAT: [[0, h("OPEN5", FWDU, [1.4, 0.5, 2.5]), h("OPEN5", FWDU, [1.4, 0.5, 2.5])],
+         [200, h("OPEN5", FWDU, [1.75, 0.5, 2.5]), h("OPEN5", FWDU, [1.05, 0.5, 2.5])],
+         [200, h("OPEN5", FWDU, [1.15, 0.5, 2.5]), h("OPEN5", FWDU, [1.65, 0.5, 2.5])],
+         [200, h("OPEN5", FWDU, [1.6, 0.5, 2.5]), h("OPEN5", FWDU, [1.2, 0.5, 2.5])]],
+  WHERE: [[0, h("ONE", R0, [1.2, 2.3, 2.6])], [180, h("ONE", [0, 0, 18, 0], [1.2, 2.3, 2.6])], [180, h("ONE", [0, 0, -18, 0], [1.2, 2.3, 2.6])],
+          [180, h("ONE", [0, 0, 18, 0], [1.2, 2.3, 2.6])], [180, h("ONE", R0, [1.2, 2.3, 2.6])]],
+  WHO: [[0, h("L", MIDF, [0.4, 3.0, 2.1])], [180, h("LBENT", MIDF, [0.4, 3.0, 2.1])], [180, h("L", MIDF, [0.4, 3.0, 2.1])], [180, h("LBENT", MIDF, [0.4, 3.0, 2.1])]],
+  WHY: [[0, h("FLAT", IN, [0.6, 3.6, 1.7])], [450, h("Y", IN, [1.3, 3.0, 2.7])]],
+  WHEN: [[0, h("ONE", [150, 0, 0, 0], [-0.3, 3.55, 2.6]), h("ONE", MIDF, [0.6, -0.1, 3.4])],
+         [160, h("ONE", [150, 0, 0, 0], [-0.6, 3.55, 2.9]), h("ONE", MIDF, [0.6, -0.1, 3.4])],
+         [160, h("ONE", [150, 0, 0, 0], [-0.9, 3.55, 2.6]), h("ONE", MIDF, [0.6, -0.1, 3.4])],
+         [160, h("ONE", [150, 0, 0, 0], [-0.6, 3.55, 2.3]), h("ONE", MIDF, [0.6, -0.1, 3.4])],
+         [220, h("ONE", [150, 0, 0, 0], [-0.6, 3.15, 2.6]), h("ONE", MIDF, [0.6, -0.1, 3.4])]],
+  TIME: [[0, h("X", [0, 0, 180, 0], [-0.75, 2.1, 2.5]), h("S", [90, 0, -90, 0], [0.2, 0.6, 2.4])],
+         [180, h("X", [0, 0, 180, 0], [-0.75, 1.8, 2.5]), h("S", [90, 0, -90, 0], [0.2, 0.6, 2.4])],
+         [180, h("X", [0, 0, 180, 0], [-0.75, 2.1, 2.5]), h("S", [90, 0, -90, 0], [0.2, 0.6, 2.4])],
+         [180, h("X", [0, 0, 180, 0], [-0.75, 1.8, 2.5]), h("S", [90, 0, -90, 0], [0.2, 0.6, 2.4])]],
+  THIS: [[0, h("ONE", DOWNIN, [0.8, 1.7, 2.8])], [200, h("ONE", DOWNIN, [0.8, 1.3, 2.8])], [200, h("ONE", DOWNIN, [0.8, 1.6, 2.8])], [200, h("ONE", DOWNIN, [0.8, 1.3, 2.8])]],
+  HERE: [[0, h("FLAT", FWDU, [1.2, 0.4, 2.4]), h("FLAT", FWDU, [1.2, 0.4, 2.4])],
+         [220, h("FLAT", FWDU, [1.6, 0.4, 2.8]), h("FLAT", FWDU, [1.6, 0.4, 2.8])],
+         [220, h("FLAT", FWDU, [1.2, 0.4, 3.1]), h("FLAT", FWDU, [1.2, 0.4, 3.1])],
+         [220, h("FLAT", FWDU, [0.9, 0.4, 2.7]), h("FLAT", FWDU, [0.9, 0.4, 2.7])]],
+  THANKYOU: [[0, h("FLAT", IN, [0.3, 2.0, 1.7])], [500, h("FLAT", [-70, 180, 0, 0], [0.7, 1.4, 3.2])]],
+  PLEASE: [[0, h("FLAT", IN, [0.15, 1.0, 1.3])], [180, h("FLAT", IN, [0.45, 0.75, 1.3])], [180, h("FLAT", IN, [0.15, 0.5, 1.3])], [180, h("FLAT", IN, [-0.15, 0.75, 1.3])], [180, h("FLAT", IN, [0.15, 1.0, 1.3])]],
+  SORRY: [[0, h("A", IN, [0.15, 1.0, 1.4])], [180, h("A", IN, [0.45, 0.75, 1.4])], [180, h("A", IN, [0.15, 0.5, 1.4])], [180, h("A", IN, [-0.15, 0.75, 1.4])], [180, h("A", IN, [0.15, 1.0, 1.4])]],
+  GOOD: [[0, h("FLAT", IN, [0.3, 2.0, 1.7]), h("FLAT", FWDU, [0.6, 0.1, 2.6])], [500, h("FLAT", [-70, 180, 0, 0], [0.5, 0.9, 2.8]), h("FLAT", FWDU, [0.6, 0.1, 2.6])]],
+  NAME: [[0, h("H", [180, 0, -45, 0], [0.2, 1.5, 2.75]), h("H", MIDIN, [0.7, 0.8, 2.6])],
+         [180, h("H", [180, 0, -45, 0], [0.2, 1.8, 2.75]), h("H", MIDIN, [0.7, 0.8, 2.6])],
+         [180, h("H", [180, 0, -45, 0], [0.2, 1.5, 2.75]), h("H", MIDIN, [0.7, 0.8, 2.6])],
+         [180, h("H", [180, 0, -45, 0], [0.2, 1.8, 2.75]), h("H", MIDIN, [0.7, 0.8, 2.6])]],
+  NICE: [[0, h("FLAT", FWDD, [-0.3, 0.75, 2.0]), h("FLAT", FWDU, [0.3, 0.4, 2.4])], [420, h("FLAT", FWDD, [-0.3, 0.75, 3.1]), h("FLAT", FWDU, [0.3, 0.4, 2.4])]],
+  MEET: [[0, h("ONE", MIDF, [1.6, 1.0, 2.6]), h("ONE", MIDF, [1.6, 1.0, 2.6])], [380, h("ONE", MIDF, [0.4, 1.0, 2.6]), h("ONE", MIDF, [0.4, 1.0, 2.6])]],
+  LOVE: [[0, h("S", IN, [-0.2, 0.9, 1.6]), h("S", IN, [-0.2, 0.9, 1.6])], [350, h("S", IN, [-0.45, 0.9, 1.4]), h("S", IN, [-0.45, 0.9, 1.4])]],
+  ILY: [[0, h("ILY", R0, [1.1, 1.8, 2.6])], [220, h("ILY", [0, 0, 10, 0], [1.1, 1.8, 2.6])], [220, h("ILY", [0, 0, -6, 0], [1.1, 1.8, 2.6])]],
+  FINE: [[0, h("OPEN5", MIDF, [0.5, 1.3, 1.9])], [200, h("OPEN5", MIDF, [0.5, 1.3, 1.45])], [200, h("OPEN5", MIDF, [0.5, 1.3, 1.9])], [200, h("OPEN5", MIDF, [0.5, 1.3, 1.45])]],
+  HELP: [[0, h("A", MIDF, [-0.35, 1.2, 2.5]), h("FLAT", FWDU, [0.4, 0.2, 2.5])], [450, h("A", MIDF, [-0.35, 2.0, 2.6]), h("FLAT", FWDU, [0.4, 1.0, 2.6])]],
+  WANT: [[0, h("CLAW", FWDU, [1.2, 0.6, 3.2]), h("CLAW", FWDU, [1.2, 0.6, 3.2])], [450, h("CLAW", FWDU, [1.0, 0.8, 2.2]), h("CLAW", FWDU, [1.0, 0.8, 2.2])]],
+  EAT: [[0, h("FLATO", TOME, [0.3, 3.1, 2.5])], [200, h("FLATO", TOME, [0.3, 3.1, 2.1])], [200, h("FLATO", TOME, [0.3, 3.1, 2.5])], [200, h("FLATO", TOME, [0.3, 3.1, 2.1])]],
+  DRINK: [[0, h("C", MIDF, [0.5, 2.4, 2.2])], [450, h("C", [-40, 90, 0, 0], [0.4, 2.8, 1.8])]],
+  WATER: [[0, h("W", MIDF, [0.4, 2.3, 1.9])], [200, h("W", MIDF, [0.4, 2.3, 1.6])], [200, h("W", MIDF, [0.4, 2.3, 1.9])], [200, h("W", MIDF, [0.4, 2.3, 1.6])]],
+  BATHROOM: [[0, h("T", R0, [1.1, 1.4, 2.6])], [180, h("T", [0, 0, 15, 0], [1.1, 1.4, 2.6])], [180, h("T", [0, 0, -15, 0], [1.1, 1.4, 2.6])], [180, h("T", [0, 0, 15, 0], [1.1, 1.4, 2.6])]],
+  STOP: [[0, h("FLAT", EDGE, [0.0, 2.6, 2.4]), h("FLAT", FWDU, [0.5, 0.4, 2.5])], [300, h("FLAT", EDGE, [0.0, 1.35, 2.4]), h("FLAT", FWDU, [0.5, 0.4, 2.5])]],
+  KNOW: [[0, h("FLAT", IN, [0.75, 3.4, 1.9])], [200, h("FLAT", IN, [0.75, 3.4, 1.55])], [200, h("FLAT", IN, [0.75, 3.4, 1.9])], [200, h("FLAT", IN, [0.75, 3.4, 1.55])]],
+  UNDERSTAND: [[0, h("S", IN, [0.75, 3.9, 1.9])], [350, h("ONE", IN, [0.75, 3.9, 1.9])]],
+  HAPPY: [[0, h("FLAT", IN, [0.1, 0.4, 1.3])], [220, h("FLAT", IN, [0.1, 1.1, 1.5])], [220, h("FLAT", IN, [0.1, 0.4, 1.3])], [220, h("FLAT", IN, [0.1, 1.1, 1.5])]],
+  NOT: [[0, h("A", MIDF, [0.3, 1.45, 1.5])], [350, h("A", MIDF, [0.7, 1.4, 2.7])]],
+  NOW: [[0, h("Y", FWDU, [1.1, 1.1, 2.4]), h("Y", FWDU, [1.1, 1.1, 2.4])], [350, h("Y", FWDU, [1.1, 0.5, 2.4]), h("Y", FWDU, [1.1, 0.5, 2.4])]],
+  SEE: [[0, h("V", IN, [0.5, 2.9, 1.9])], [420, h("V", FWDD, [0.6, 2.6, 3.0])]],
+  GO: [[0, h("ONE", IN, [0.9, 1.4, 2.2]), h("ONE", IN, [0.9, 1.4, 2.2])], [400, h("ONE", FWDD, [1.2, 1.2, 3.2]), h("ONE", FWDD, [1.2, 1.2, 3.2])]],
+  COME: [[0, h("ONE", FWDU, [1.0, 1.0, 3.2]), h("ONE", FWDU, [1.0, 1.0, 3.2])], [400, h("X", FWDU, [1.0, 1.1, 2.2]), h("X", FWDU, [1.0, 1.1, 2.2])]],
+  LEARN: [[0, h("CLAW", FWDD, [-0.4, 1.4, 2.6]), h("FLAT", FWDU, [0.5, 0.4, 2.5])], [480, h("FLATO", IN, [0.6, 3.6, 1.9]), h("FLAT", FWDU, [0.5, 0.4, 2.5])]],
+  FRIEND: [[0, h("X", FWDD, [0.0, 1.5, 2.6]), h("X", FWDU, [0.0, 1.1, 2.6])], [450, h("X", FWDU, [0.0, 1.1, 2.6]), h("X", FWDD, [0.0, 1.5, 2.6])]],
+  WORK: [[0, h("S", FWDD, [0.15, 1.2, 2.3]), h("S", FWDD, [0.5, 0.5, 2.5])], [180, h("S", FWDD, [0.15, 0.85, 2.3]), h("S", FWDD, [0.5, 0.5, 2.5])],
+         [180, h("S", FWDD, [0.15, 1.2, 2.3]), h("S", FWDD, [0.5, 0.5, 2.5])], [180, h("S", FWDD, [0.15, 0.85, 2.3]), h("S", FWDD, [0.5, 0.5, 2.5])]],
+  SCHOOL: [[0, h("FLAT", FWDD, [-0.5, 1.4, 2.5]), h("FLAT", FWDU, [0.5, 0.3, 2.5])], [180, h("FLAT", FWDD, [-0.5, 0.75, 2.5]), h("FLAT", FWDU, [0.5, 0.3, 2.5])],
+           [180, h("FLAT", FWDD, [-0.5, 1.4, 2.5]), h("FLAT", FWDU, [0.5, 0.3, 2.5])], [180, h("FLAT", FWDD, [-0.5, 0.75, 2.5]), h("FLAT", FWDU, [0.5, 0.3, 2.5])]],
+  HOME: [[0, h("FLATO", TOME, [0.9, 3.0, 2.2])], [300, h("FLATO", TOME, [1.1, 3.6, 2.0])]],
+  HUNGRY: [[0, h("C", IN, [0.2, 1.6, 1.7])], [450, h("C", IN, [0.2, 0.6, 1.7])]]
+};
+
+const SIGN_LABELS = {
+  THANKYOU: "THANK-YOU", ILY: "I-LOVE-YOU", BYE: "GOODBYE"
+};
+const labelOf = id => SIGN_LABELS[id] || id;
+
+// English to sign: single words and multi-word phrases
+const WORDS = {
+  hello: "HELLO", hi: "HELLO", hey: "HELLO", bye: "BYE", goodbye: "BYE", yes: "YES", yeah: "YES", no: "NO",
+  how: "HOW", you: "YOU", your: "YOUR", yours: "YOUR", i: "ME", me: "ME", my: "MY", mine: "MY",
+  what: "WHAT", where: "WHERE", who: "WHO", why: "WHY", when: "WHEN", time: "TIME", this: "THIS", that: "THIS",
+  here: "HERE", please: "PLEASE", sorry: "SORRY", good: "GOOD", well: "GOOD", name: "NAME", nice: "NICE",
+  meet: "MEET", love: "LOVE", fine: "FINE", help: "HELP", want: "WANT", eat: "EAT", food: "EAT", drink: "DRINK",
+  water: "WATER", bathroom: "BATHROOM", restroom: "BATHROOM", toilet: "BATHROOM", stop: "STOP", know: "KNOW",
+  understand: "UNDERSTAND", happy: "HAPPY", not: "NOT", now: "NOW", today: "NOW", see: "SEE", go: "GO",
+  come: "COME", learn: "LEARN", friend: "FRIEND", friends: "FRIEND", work: "WORK", school: "SCHOOL",
+  home: "HOME", hungry: "HUNGRY", thanks: "THANKYOU"
+};
+const PHRASES = [
+  [["what", "time", "is", "it"], ["TIME", "WHAT"]],
+  [["what", "is", "the", "time"], ["TIME", "WHAT"]],
+  [["how", "are", "you"], ["HOW", "YOU"]],
+  [["thank", "you"], ["THANKYOU"]],
+  [["i", "love", "you"], ["ILY"]],
+  [["nice", "to", "meet", "you"], ["NICE", "MEET", "YOU"]],
+  [["see", "you", "later"], ["SEE", "YOU", "@later"]],
+  [["good", "bye"], ["BYE"]]
+];
+const DROP = new Set(["a", "an", "the", "is", "am", "are", "was", "were", "be", "to", "do", "does", "did", "of", "it"]);
+const WH = new Set(["WHAT", "WHERE", "WHO", "WHY", "WHEN", "HOW"]);
+const TIMEWORDS = new Set(["NOW"]);
+const CONTRACTIONS = {
+  "what's": "what is", "where's": "where is", "who's": "who is", "how's": "how is", "it's": "it is",
+  "i'm": "i am", "you're": "you are", "don't": "do not", "doesn't": "does not", "didn't": "did not",
+  "can't": "can not", "won't": "will not", "isn't": "is not", "aren't": "are not", "that's": "that is"
+};
+
+// turn English into an ASL-style gloss: drop helper words, WH-words last, time words first
+function toGloss(text) {
+  const sentences = text.replace(/[’‘]/g, "'").split(/(?<=[.!?])\s+|\n+/).filter(s => s.trim());
+  const clauses = [];
+  for (const sent of sentences) {
+    const parts = sent.split(/,\s*/).filter(p => p.trim());
+    const q = /\?\s*$/.test(sent);
+    parts.forEach((p, i) => clauses.push({ raw: p, isQ: q && i === parts.length - 1 }));
+  }
+  const out = [];
+  for (const { raw, isQ } of clauses) {
+    let words = raw.toLowerCase().replace(/[^a-z0-9'\s]/g, " ").split(/\s+/).filter(Boolean);
+    words = words.flatMap(w => (CONTRACTIONS[w] || w).split(" "));
+    const tokens = [];
+    for (let i = 0; i < words.length; ) {
+      const hit = PHRASES.find(([p]) => p.every((w, k) => words[i + k] === w));
+      if (hit) {
+        for (const id of hit[1]) tokens.push(id.startsWith("@") ? { fs: id.slice(1), lock: true } : { id, lock: true });
+        i += hit[0].length;
+        continue;
+      }
+      const w = words[i++];
+      if (DROP.has(w)) continue;
+      if (WORDS[w]) tokens.push({ id: WORDS[w] });
+      else tokens.push({ fs: w.replace(/'/g, "") });
+    }
+    const hasWh = tokens.some(t => WH.has(t.id));
+    const movable = t => WH.has(t.id) && !t.lock;
+    const ordered0 = [...tokens.filter(t => !movable(t)), ...tokens.filter(movable)];
+    const ordered = [...ordered0.filter(t => TIMEWORDS.has(t.id)), ...ordered0.filter(t => !TIMEWORDS.has(t.id))];
+    const face = hasWh ? "wh" : isQ ? "yn" : "neutral";
+    ordered.forEach(t => { t.face = face; });
+    if (ordered.length) {
+      ordered[ordered.length - 1].end = isQ ? "?" : "";
+      out.push(...ordered);
+    }
+  }
+  return out.filter(t => t.id || (t.fs && t.fs.length));
+}
+
+// motion paths for J and Z, p runs 0 to 1; offsets are in viewer space
+function motionOffset(letter, p) {
+  if (letter === "J") {
+    const down = Math.min(p / 0.55, 1), hook = Math.max((p - 0.55) / 0.45, 0);
+    return { t: [0.45 * hook, -0.55 * down + 0.2 * Math.sin(hook * Math.PI / 2), 0], r: [0, 50 * hook, 0, 0] };
+  }
+  const pts = [[0.4, 0.35], [-0.4, 0.35], [0.4, -0.35], [-0.4, -0.35]];
+  const s = Math.min(p * 3, 2.999), i = Math.floor(s), f = s - i;
+  return { t: [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f, 0], r: [0, 0, 0, 0] };
+}
+
+function resolve(state) {
+  return { p: SHAPES[state.shape], rot: state.rot.length === 4 ? state.rot : [...state.rot, 0], at: state.at };
+}
+
+// flatten gloss tokens into one keyframe track for both hands
+function buildTimeline(tokens) {
+  const kf = [];
+  const rest = resolve(RESTSTATE);
+  let t = 0;
+  const push = (dt, R, L, ti, label) => { t += dt; kf.push({ t, R: resolve(R), L: resolve(L), ti, label }); };
+  kf.push({ t: 0, R: rest, L: rest, ti: -1, label: "" });
+  const starts = [], ends = [];
+
+  tokens.forEach((tok, ti) => {
+    starts[ti] = t;
+    if (tok.id) {
+      const frames = SIGNS[tok.id];
+      frames.forEach(([ms, R, L], k) => push(k === 0 ? 480 : ms, R, L || RESTSTATE, ti, labelOf(tok.id)));
+      const last = frames[frames.length - 1];
+      push(220, last[1], last[2] || RESTSTATE, ti, labelOf(tok.id));
+    } else {
+      let prev = "";
+      for (const ch of tok.fs.toUpperCase()) {
+        const L = LETTERS[ch];
+        if (!L) continue;
+        const shift = ch === prev ? 0.35 : 0;
+        const base = { shape: L.shape, rot: L.rot, at: [FS_AT[0] + shift, FS_AT[1], FS_AT[2]] };
+        if (shift) push(150, { ...base, at: FS_AT }, RESTSTATE, ti, ch);
+        push(prev ? 300 : 480, base, RESTSTATE, ti, ch);
+        if (L.motion) {
+          for (let k = 1; k <= 10; k++) {
+            const m = motionOffset(L.motion, k / 10);
+            push(110, { shape: L.shape, rot: L.rot.map((v, i) => v + m.r[i]), at: [base.at[0] - m.t[0], base.at[1] + m.t[1], base.at[2] + m.t[2]] }, RESTSTATE, ti, ch);
+          }
+        } else {
+          push(380, base, RESTSTATE, ti, ch);
+        }
+        prev = ch;
+      }
+      push(160, { shape: "REST", rot: [0, 0, 0, 0], at: FS_AT }, RESTSTATE, ti, "");
+    }
+    ends[ti] = t;
+  });
+  push(600, RESTSTATE, RESTSTATE, -1, "");
+  return { kf, starts, ends, duration: t };
+}
+
+const ease = x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+
+function sampleTimeline(tl, time) {
+  const kf = tl.kf;
+  let k = 1;
+  while (k < kf.length - 1 && kf[k].t <= time) k++;
+  const a = kf[k - 1], b = kf[k];
+  const u = ease(Math.max(0, Math.min(1, (time - a.t) / Math.max(1, b.t - a.t))));
+  const mixState = (x, y) => ({ p: lerpShape(x.p, y.p, u), rot: lerpArr(x.rot, y.rot, u), at: lerpArr(x.at, y.at, u) });
+  return { R: mixState(a.R, b.R), L: mixState(a.L, b.L), ti: b.ti, label: b.label };
+}
+
+// two-bone arm: elbow found from shoulder and wrist with the elbow pulled down and out
+function solveElbow(S, W, side) {
+  const A = 2.6, B = 2.45;
+  let d = len(sub(W, S));
+  const dir = norm(sub(W, S));
+  d = Math.min(d, A + B - 0.01);
+  const along = (A * A - B * B + d * d) / (2 * d);
+  const hgt = Math.sqrt(Math.max(A * A - along * along, 0));
+  const pole0 = [side === "R" ? -0.6 : 0.6, -1, -0.35];
+  const pole = norm(sub(pole0, scale(dir, dot(pole0, dir))));
+  return add(add(S, scale(dir, along)), scale(pole, hgt));
+}
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const stage = document.getElementById("stage");
+let W = 0, H = 0, DPR = 1;
+const view = { yaw: -18, pitch: 4 };
+const TARGET = [0, 1.3, 0];
+const CAM = 26;
+
+function resizeCanvas() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  const r = canvas.getBoundingClientRect();
+  W = r.width; H = r.height;
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+}
+new ResizeObserver(resizeCanvas).observe(canvas);
+
+let VIEW = null;
+function project(v) {
+  const p = apply(VIEW, sub(v, TARGET));
+  const F = Math.min(W, H * 0.83) * 2.5;
+  const s = F / (CAM - p[2]);
+  return { x: W / 2 + p[0] * s, y: H * 0.46 - p[1] * s, z: p[2], s };
+}
+
+const OUTLINE = "#2b2320";
+const skin = z => `hsl(24, 50%, ${Math.max(60, Math.min(84, 72 + z * 2.2))}%)`;
+const shirt = z => `hsl(196, 30%, ${Math.max(26, Math.min(46, 36 + z * 2))}%)`;
+
+function capsule(items, a, b, r, color, z) {
+  items.push({ kind: "seg", a, b, r, color, z: z !== undefined ? z : (a.z + b.z) / 2 });
+}
+
+function handItems(items, hand) {
+  const P = hand.lm.map(project);
+  const A = project(hand.wristA), B = project(hand.wristB);
+  const palm = [A, P[17], P[13], P[9], P[5], P[1], B];
+  items.push({ kind: "poly", pts: palm, color: null, z: palm.reduce((s, p) => s + p.z, 0) / palm.length - 0.05 });
+  const k = HAND_SCALE;
+  capsule(items, P[0], P[1], 0.17 * k);
+  capsule(items, P[1], P[2], THUMB.r * 1.15 * k);
+  capsule(items, P[2], P[3], THUMB.r * k);
+  capsule(items, P[3], P[4], THUMB.r * 0.92 * k);
+  for (const name in FINGERS) {
+    const f = FINGERS[name], id = f.ids;
+    capsule(items, P[id[0]], P[id[1]], f.r * k);
+    capsule(items, P[id[1]], P[id[2]], f.r * 0.94 * k);
+    capsule(items, P[id[2]], P[id[3]], f.r * 0.88 * k);
+  }
+  return P;
+}
+
+const CONNECTIONS = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12],
+  [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [0, 17], [17, 18], [18, 19], [19, 20]];
+
+let browLevel = 0;
+
+function drawScene(pose, face, trail, showLandmarks) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  VIEW = mul(rotX(view.pitch * D), rotY(view.yaw * D));
+  const items = [];
+
+  const right = placeHand(pose.R, "R"), left = placeHand(pose.L, "L");
+  const shoulders = { R: [-2.0, 2.0, -0.3], L: [2.0, 2.0, -0.3] };
+
+  const torso = [[-2.25, 2.2, -0.5], [2.25, 2.2, -0.5], [1.7, -3.6, -0.5], [-1.7, -3.6, -0.5]].map(project);
+  items.push({ kind: "poly", pts: torso, color: shirt(-0.5), z: -0.9 });
+  capsule(items, project([0, 2.4, -0.35]), project([0, 3.0, -0.3]), 0.48, skin(-0.3), -0.7);
+  capsule(items, project(shoulders.R), project(shoulders.L), 0.5, shirt(-0.3), -0.6);
+  items.push({ kind: "head", z: -0.2 });
+
+  for (const [side, hand] of [["R", right], ["L", left]]) {
+    const S = shoulders[side], Wr = hand.lm[0];
+    const E = solveElbow(S, Wr, side);
+    const pS = project(S), pE = project(E), pW = project(Wr);
+    capsule(items, pS, pE, 0.4, shirt((pS.z + pE.z) / 2));
+    const cuff = project(add(Wr, scale(norm(sub(E, Wr)), 0.25)));
+    capsule(items, pE, cuff, 0.3, shirt((pE.z + cuff.z) / 2), (pE.z + pW.z) / 2 - 0.05);
+  }
+  const PR = handItems(items, right);
+  const PL = handItems(items, left);
+
+  items.sort((a, b) => a.z - b.z);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const it of items) {
+    if (it.kind === "head") { drawHead(face); continue; }
+    if (it.kind === "poly") {
+      ctx.beginPath();
+      it.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.fillStyle = it.color || skin(it.z);
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      const w = it.r * 2 * (it.a.s + it.b.s) / 2;
+      ctx.beginPath();
+      ctx.moveTo(it.a.x, it.a.y);
+      ctx.lineTo(it.b.x, it.b.y);
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = w + 3;
+      ctx.stroke();
+      ctx.strokeStyle = it.color || skin(it.z);
+      ctx.lineWidth = w;
+      ctx.stroke();
+    }
+  }
+
+  if (trail.length > 1) {
+    ctx.beginPath();
+    trail.forEach((v, i) => { const p = project(v); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
+    ctx.strokeStyle = "rgba(232, 179, 58, 0.9)";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
+
+  if (showLandmarks) {
+    for (const P of [PR, PL]) {
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(30, 200, 90, 0.9)";
+      for (const [a, b] of CONNECTIONS) { ctx.beginPath(); ctx.moveTo(P[a].x, P[a].y); ctx.lineTo(P[b].x, P[b].y); ctx.stroke(); }
+      for (const p of P) {
+        ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+        ctx.fillStyle = "#e23d3d"; ctx.fill();
+        ctx.lineWidth = 1; ctx.strokeStyle = "#fff"; ctx.stroke();
+      }
+    }
+  }
+  return right;
+}
+
+// stylized head; eyebrows carry the question grammar (raised for yes/no, furrowed for WH)
+function drawHead(face) {
+  const target = face === "yn" ? 1 : face === "wh" ? -1 : 0;
+  browLevel += (target - browLevel) * 0.15;
+  const c = project([0, 4.0, 0]);
+  const rx = 1.08 * c.s, ry = 1.38 * c.s;
+  const yawShift = Math.sin(view.yaw * D);
+
+  for (const side of [-1, 1]) {
+    const e = project([side * 1.08, 3.95, -0.1]);
+    ctx.beginPath(); ctx.ellipse(e.x, e.y, 0.2 * c.s, 0.32 * c.s, 0, 0, Math.PI * 2);
+    ctx.fillStyle = skin(-0.3); ctx.fill(); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.stroke();
+  }
+  ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fillStyle = skin(0.2); ctx.fill(); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.stroke();
+
+  ctx.save();
+  ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.clip();
+  ctx.beginPath();
+  ctx.ellipse(c.x - yawShift * rx * 0.1, c.y - ry * 0.55, rx * 1.15, ry * 0.62, 0, Math.PI, 0);
+  ctx.lineTo(c.x + rx * 1.2, c.y - ry * 0.35);
+  ctx.quadraticCurveTo(c.x, c.y - ry * 0.78, c.x - rx * 1.2, c.y - ry * 0.35);
+  ctx.closePath();
+  ctx.fillStyle = "#2f2520"; ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = OUTLINE;
+  ctx.fillStyle = OUTLINE;
+  for (const side of [-1, 1]) {
+    const eye = project([side * 0.4, 4.05, 0.98]);
+    ctx.beginPath(); ctx.arc(eye.x, eye.y, 0.085 * c.s, 0, Math.PI * 2); ctx.fill();
+    const lift = 0.12 + browLevel * 0.12;
+    const inner = project([side * 0.16, 4.05 + 0.3 + lift + Math.min(browLevel, 0) * 0.1, 0.98]);
+    const outer = project([side * 0.62, 4.05 + 0.3 + lift - Math.min(browLevel, 0) * 0.08, 0.92]);
+    ctx.beginPath(); ctx.moveTo(inner.x, inner.y); ctx.lineTo(outer.x, outer.y);
+    ctx.lineWidth = 0.09 * c.s; ctx.stroke();
+  }
+  const n1 = project([0, 3.9, 1.05]), n2 = project([0.06, 3.6, 1.12]);
+  ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(n1.x, n1.y); ctx.lineTo(n2.x, n2.y); ctx.lineTo(n2.x - 0.1 * c.s, n2.y); ctx.stroke();
+  const m1 = project([-0.3, 3.25, 0.98]), m2 = project([0.3, 3.25, 0.98]), mc = project([0, 3.18 - browLevel * 0.03, 1.02]);
+  ctx.beginPath(); ctx.moveTo(m1.x, m1.y); ctx.quadraticCurveTo(mc.x, mc.y, m2.x, m2.y); ctx.stroke();
+}
+
+const textEl = document.getElementById("text");
+const glossEl = document.getElementById("gloss");
+const nowSign = document.getElementById("nowSign");
+const nowKind = document.getElementById("nowKind");
+const playBtn = document.getElementById("play");
+const speedEl = document.getElementById("speed");
+const speedLabel = document.getElementById("speedLabel");
+const RATES = [0.6, 0.8, 1, 1.3, 1.65];
+const RATE_NAMES = ["Slow", "Relaxed", "Normal", "Quick", "Fast"];
+
+let tokens = [];
+let timeline = buildTimeline([]);
+let playhead = 0;
+let playing = false;
+let stopAt = Infinity;
+let lastFrame = performance.now();
+let trail = [];
+let showLandmarks = false;
+
+function renderGloss() {
+  glossEl.innerHTML = "";
+  tokens.forEach((tok, i) => {
+    const span = document.createElement("span");
+    span.textContent = tok.id ? labelOf(tok.id) : tok.fs.toUpperCase();
+    if (!tok.id) span.className = "fs";
+    span.title = tok.id ? "Sign" : "Fingerspelled";
+    span.addEventListener("click", () => { playhead = timeline.starts[i]; stopAt = Infinity; setPlaying(true); });
+    glossEl.appendChild(span);
+    if (tok.end) {
+      const q = document.createElement("span");
+      q.className = "q";
+      q.textContent = tok.end;
+      glossEl.appendChild(q);
+    }
+  });
+  if (!tokens.length) glossEl.innerHTML = '<span class="q">Nothing to sign yet.</span>';
+}
+
+function signText(autoplay = true) {
+  tokens = toGloss(textEl.value);
+  timeline = buildTimeline(tokens);
+  renderGloss();
+  playhead = 0;
+  stopAt = Infinity;
+  setPlaying(autoplay && tokens.length > 0);
+}
+
+function setPlaying(on) {
+  playing = on;
+  playBtn.textContent = on ? "Pause" : "Play";
+}
+
+function step(dir) {
+  if (!tokens.length) return;
+  const cur = sampleTimeline(timeline, playhead).ti;
+  let target = cur < 0 ? (dir > 0 ? 0 : tokens.length - 1) : cur + dir;
+  target = Math.max(0, Math.min(tokens.length - 1, target));
+  playhead = timeline.starts[target];
+  stopAt = timeline.ends[target];
+  setPlaying(true);
+}
+
+function loop(now) {
+  const dt = Math.min(now - lastFrame, 60);
+  lastFrame = now;
+  if (playing) {
+    playhead += dt * RATES[speedEl.value - 1];
+    if (playhead >= stopAt) { playhead = stopAt; setPlaying(false); }
+    if (playhead >= timeline.duration) { playhead = timeline.duration; setPlaying(false); }
+  }
+  const pose = sampleTimeline(timeline, playhead);
+  const started = playing || playhead > 0;
+  const tok = started ? tokens[pose.ti] : undefined;
+  const isMotionLetter = tok && !tok.id && LETTERS[pose.label] && LETTERS[pose.label].motion;
+
+  if (W && !paneTranslate.hidden) {
+    const right = drawScene(pose, tok ? tok.face : "neutral", isMotionLetter ? trail : [], showLandmarks);
+    if (isMotionLetter) {
+      trail.push(right.lm[pose.label === "J" ? 20 : 8]);
+      if (trail.length > 70) trail.shift();
+    } else trail = [];
+  }
+
+  [...glossEl.querySelectorAll("span:not(.q)")].forEach((s, i) => s.classList.toggle("active", started && i === pose.ti));
+  if (tok) {
+    nowSign.textContent = tok.id ? labelOf(tok.id) : pose.label || tok.fs.toUpperCase();
+    nowKind.textContent = tok.id ? "sign" : `fingerspelling ${tok.fs.toUpperCase()}`;
+  } else {
+    nowSign.textContent = "";
+    nowKind.textContent = "";
+  }
+  requestAnimationFrame(loop);
+}
+
+let drag = null;
+stage.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, yaw: view.yaw, pitch: view.pitch }; stage.setPointerCapture(e.pointerId); });
+stage.addEventListener("pointermove", e => {
+  if (!drag) return;
+  view.yaw = Math.max(-75, Math.min(75, drag.yaw + (e.clientX - drag.x) * 0.4));
+  view.pitch = Math.max(-40, Math.min(50, drag.pitch + (e.clientY - drag.y) * 0.3));
+});
+stage.addEventListener("pointerup", () => { drag = null; });
+stage.addEventListener("pointercancel", () => { drag = null; });
+
+document.getElementById("signBtn").addEventListener("click", () => signText(true));
+playBtn.addEventListener("click", () => {
+  if (playing) return setPlaying(false);
+  if (playhead >= timeline.duration) playhead = 0;
+  stopAt = Infinity;
+  setPlaying(true);
+});
+document.getElementById("prev").addEventListener("click", () => step(-1));
+document.getElementById("next").addEventListener("click", () => step(1));
+document.getElementById("resetView").addEventListener("click", () => { view.yaw = -18; view.pitch = 4; });
+document.getElementById("skeleton").addEventListener("change", e => { showLandmarks = e.target.checked; });
+speedEl.addEventListener("input", () => { speedLabel.textContent = RATE_NAMES[speedEl.value - 1]; });
+textEl.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); signText(true); } });
+
+const PHRASE_CHIPS = ["Hello", "How are you?", "Thank you", "What time is it?", "Where is this?", "What is your name?",
+  "My name is Alex", "Nice to meet you", "Where is the bathroom?", "Yes", "No", "Sorry, I don’t understand", "I love you", "Goodbye"];
+const phrasesEl = document.getElementById("phrases");
+for (const p of PHRASE_CHIPS) {
+  const b = document.createElement("button");
+  b.textContent = p;
+  b.addEventListener("click", () => { textEl.value = p; signText(true); });
+  phrasesEl.appendChild(b);
+}
+const signList = document.getElementById("signList");
+for (const id of Object.keys(SIGNS).sort((a, b) => labelOf(a).localeCompare(labelOf(b)))) {
+  const b = document.createElement("button");
+  b.textContent = labelOf(id);
+  b.addEventListener("click", () => {
+    tokens = [{ id, face: "neutral" }];
+    timeline = buildTimeline(tokens);
+    renderGloss();
+    playhead = 0; stopAt = Infinity; setPlaying(true);
+  });
+  signList.appendChild(b);
+}
+
+// speech to sign with the browser's speech recognition
+const micBtn = document.getElementById("mic");
+const micStatus = document.getElementById("micStatus");
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+if (!SpeechRec) {
+  micBtn.disabled = true;
+  micStatus.textContent = "Speech input needs Chrome or Edge.";
+} else {
+  micBtn.addEventListener("click", () => {
+    if (rec) { rec.stop(); return; }
+    rec = new SpeechRec();
+    rec.lang = "en-US";
+    rec.interimResults = true;
+    rec.continuous = false;
+    let finalText = "";
+    rec.onresult = e => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+        else interim += e.results[i][0].transcript;
+      }
+      textEl.value = (finalText + interim).trim();
+    };
+    rec.onerror = e => { micStatus.textContent = e.error === "not-allowed" ? "Microphone permission was blocked." : `Speech input stopped (${e.error}).`; };
+    rec.onend = () => {
+      micBtn.classList.remove("live");
+      micBtn.textContent = "🎙 Speak";
+      rec = null;
+      if (finalText.trim()) {
+        if (/^(what|where|who|why|when|how)\b/i.test(finalText.trim()) && !/[?]$/.test(textEl.value)) textEl.value += "?";
+        signText(true);
+      }
+    };
+    micBtn.classList.add("live");
+    micBtn.textContent = "■ Stop";
+    micStatus.textContent = "Listening…";
+    rec.start();
+  });
+}
+
+const paneTranslate = document.getElementById("paneTranslate");
+const paneRecognize = document.getElementById("paneRecognize");
+function showTab(which) {
+  const t = which === "translate";
+  paneTranslate.hidden = !t;
+  paneRecognize.hidden = t;
+  document.getElementById("tabTranslate").setAttribute("aria-selected", t);
+  document.getElementById("tabRecognize").setAttribute("aria-selected", !t);
+  if (t) resizeCanvas();
+}
+document.getElementById("tabTranslate").addEventListener("click", () => showTab("translate"));
+document.getElementById("tabRecognize").addEventListener("click", () => showTab("recognize"));
+
+speedLabel.textContent = RATE_NAMES[speedEl.value - 1];
+resizeCanvas();
+signText(false);
+requestAnimationFrame(loop);
+
+// sign to text: hand features that don't depend on hand size or position
+const clamp1 = v => Math.max(-1, Math.min(1, v));
+function handFeatures(P) {
+  const s = len(sub(P[9], P[0])) || 1;
+  const bone = (a, b) => norm(sub(P[b], P[a]));
+  const ang = (a, b, c) => Math.acos(clamp1(dot(bone(a, b), bone(b, c))));
+  const f = [];
+  for (const c of [[0, 5, 6, 7, 8], [0, 9, 10, 11, 12], [0, 13, 14, 15, 16], [0, 17, 18, 19, 20]])
+    f.push(ang(c[0], c[1], c[2]), ang(c[1], c[2], c[3]), ang(c[2], c[3], c[4]));
+  f.push(0.6 * ang(0, 1, 2), 0.6 * ang(1, 2, 3), 0.6 * ang(2, 3, 4));
+  for (const j of [8, 12, 16, 20, 6, 10, 14, 5, 9]) f.push(len(sub(P[4], P[j])) / s);
+  const spread = (a, b, c, d) => Math.acos(clamp1(dot(bone(a, b), bone(c, d))));
+  f.push(1.5 * spread(5, 6, 9, 10), 1.5 * spread(9, 10, 13, 14), 1.5 * spread(13, 14, 17, 18));
+  f.push(len(sub(P[8], P[12])) / s);
+  f.push(2 * dot(sub(P[8], P[12]), norm(sub(P[5], P[17]))) / s);
+  const up = bone(0, 9);
+  const n = norm(cross(sub(P[5], P[0]), sub(P[17], P[0])));
+  const point = bone(5, 8);
+  f.push(...up.map(v => 1.3 * v), ...n.map(v => 1.3 * v), ...point.map(v => 1.0 * v));
+  return f;
+}
+const mirrorX = P => P.map(p => [-p[0], p[1], p[2]]);
+const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2; return Math.sqrt(s); };
+
+// built-in templates come from the same hand model the avatar uses, with small random variations
+const BUILTIN = [];
+function buildTemplates() {
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
+  const entries = Object.entries(LETTERS).filter(([c, L]) => !L.motion).map(([c, L]) => [c, L.shape, L.rot]);
+  entries.push(["I LOVE YOU", "ILY", [0, 0, 0, 0]]);
+  for (const [label, shapeName, rot] of entries) {
+    for (let k = 0; k < 10; k++) {
+      const p = SHAPES[shapeName];
+      const j = arr => arr.map((v, i) => v + (k ? rnd() * (i === 0 ? 6 : 14) : 0));
+      const jp = { index: j(p.index), middle: j(p.middle), ring: j(p.ring), pinky: j(p.pinky), thumb: j(p.thumb) };
+      const jr = rot.map(v => v + (k ? rnd() * 24 : 0));
+      const G = handMatrix(jr);
+      BUILTIN.push({ label, f: handFeatures(handLocal(jp).map(v => apply(G, v))) });
+    }
+  }
+}
+buildTemplates();
+
+const STORE_KEY = "signbridge-samples-v1";
+let samples = [];
+try { samples = JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); } catch (e) { samples = []; }
+function saveSamples() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(samples)); } catch (e) {}
+  renderCounts();
+}
+
+// nearest-neighbour vote; your own samples replace the built-in ones for that sign
+function classifyStatic(P) {
+  const userStatic = samples.filter(s => s.kind === "static");
+  const trained = new Set();
+  const countBy = {};
+  for (const s of userStatic) countBy[s.label] = (countBy[s.label] || 0) + 1;
+  for (const k in countBy) if (countBy[k] >= 3) trained.add(k);
+  const pool = [...BUILTIN.filter(t => !trained.has(t.label)), ...userStatic.map(s => ({ label: s.label, f: s.data }))];
+  const qa = handFeatures(P), qb = handFeatures(mirrorX(P));
+  const scored = pool.map(t => ({ label: t.label, d: Math.min(dist(qa, t.f), dist(qb, t.f)) })).sort((a, b) => a.d - b.d);
+  const top = scored.slice(0, 9);
+  const votes = {};
+  let total = 0;
+  for (const t of top) { const w = 1 / (t.d + 0.15); votes[t.label] = (votes[t.label] || 0) + w; total += w; }
+  const ranked = Object.entries(votes).map(([label, v]) => ({ label, p: v / total })).sort((a, b) => b.p - a.p);
+  return { ranked, best: scored[0] ? scored[0].d : Infinity };
+}
+
+function resample(seq, n) {
+  if (seq.length === 0) return [];
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * (seq.length - 1), a = Math.floor(x), b = Math.min(a + 1, seq.length - 1), u = x - a;
+    out.push(seq[a].map((v, k) => v + (seq[b][k] - v) * u));
+  }
+  return out;
+}
+function dtw(A, B) {
+  const n = A.length, m = B.length;
+  const C = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(Infinity));
+  C[0][0] = 0;
+  for (let i = 1; i <= n; i++)
+    for (let j = Math.max(1, i - 6); j <= Math.min(m, i + 6); j++)
+      C[i][j] = dist(A[i - 1], B[j - 1]) + Math.min(C[i - 1][j], C[i][j - 1], C[i - 1][j - 1]);
+  return C[n][m] / (n + m);
+}
+
+// one frame of a moving sign: rough handshape, hand direction, and where the wrist went
+function motionFrames(frames) {
+  if (!frames.length) return [];
+  const o = frames[0];
+  return frames.map(fr => {
+    const sh = fr.feat.slice(0, 15).map(v => v * 0.35);
+    const dx = (fr.wrist[0] - o.wrist[0]) / o.size, dy = (fr.wrist[1] - o.wrist[1]) / o.size;
+    const two = fr.second ? [1, (fr.second[0] - fr.wrist[0]) / o.size * 0.5, (fr.second[1] - fr.wrist[1]) / o.size * 0.5] : [0, 0, 0];
+    return [...sh, dx, dy, ...fr.feat.slice(-9, -6), ...two];
+  });
+}
+
+function classifyMotion(frames) {
+  const motion = samples.filter(s => s.kind === "motion");
+  if (!motion.length || frames.length < 8) return null;
+  const q = resample(motionFrames(frames), 20);
+  const scored = motion.map(s => ({ label: s.label, d: dtw(q, s.data) })).sort((a, b) => a.d - b.d);
+  const best = scored[0];
+  const other = scored.find(s => s.label !== best.label);
+  if (best.d < 0.75 && (!other || best.d < other.d * 0.85)) return best.label;
+  return null;
+}
+
+const video = document.getElementById("video");
+const camCanvas = document.getElementById("camCanvas");
+const camCtx = camCanvas.getContext("2d");
+const camMsg = document.getElementById("camMsg");
+const camBtn = document.getElementById("camBtn");
+const camStatus = document.getElementById("camStatus");
+const camGuess = document.getElementById("camGuess");
+const camSub = document.getElementById("camSub");
+const barsEl = document.getElementById("bars");
+const outputEl = document.getElementById("output");
+const countdownEl = document.getElementById("countdown");
+const autoSpeak = document.getElementById("autoSpeak");
+
+let landmarker = null;
+let camOn = false;
+let lastVideoTime = -1;
+let history = [];
+let committedText = "";
+let pendingWord = "";
+let stable = { label: null, frames: 0, done: false };
+let lastSeen = 0;
+let motionCooldown = 0;
+let recording = null;
+
+const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+const MP_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+async function loadLandmarker() {
+  let mod;
+  try { mod = await import(`${MP_BASE}/vision_bundle.mjs`); }
+  catch (e) { mod = await import(`${MP_BASE}/+esm`); }
+  const fileset = await mod.FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
+  const opts = delegate => ({ baseOptions: { modelAssetPath: MODEL_URL, delegate }, runningMode: "VIDEO", numHands: 2,
+    minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+  try { return await mod.HandLandmarker.createFromOptions(fileset, opts("GPU")); }
+  catch (e) { return await mod.HandLandmarker.createFromOptions(fileset, opts("CPU")); }
+}
+
+async function startCamera() {
+  camBtn.disabled = true;
+  try {
+    if (!landmarker) {
+      camStatus.textContent = "Loading MediaPipe hand model…";
+      landmarker = await loadLandmarker();
+    }
+    camStatus.textContent = "Starting camera…";
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+    video.srcObject = stream;
+    await video.play();
+    camOn = true;
+    camMsg.hidden = true;
+    camBtn.textContent = "Stop camera";
+    camStatus.textContent = "Tracking. Hold a sign steady for about half a second.";
+    requestAnimationFrame(camLoop);
+  } catch (e) {
+    const blocked = String(e && e.message || e).toLowerCase();
+    camStatus.textContent = blocked.includes("permission") || blocked.includes("notallowed")
+      ? "Camera permission was blocked."
+      : "Couldn’t start MediaPipe or the camera here. Open this page from a local server in Chrome (see the note in the chat).";
+    camMsg.textContent = camStatus.textContent;
+  }
+  camBtn.disabled = false;
+}
+
+function stopCamera() {
+  camOn = false;
+  if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+  video.srcObject = null;
+  camMsg.hidden = false;
+  camMsg.textContent = "Camera stopped.";
+  camBtn.textContent = "Start camera";
+}
+camBtn.addEventListener("click", () => (camOn ? stopCamera() : startCamera()));
+
+function toSpace(lms, vw, vh) { return lms.map(p => [p.x * vw, -p.y * vh, -p.z * vw]); }
+
+function drawLandmarks(hands, vw, vh) {
+  camCanvas.width = vw; camCanvas.height = vh;
+  camCtx.clearRect(0, 0, vw, vh);
+  for (const lms of hands) {
+    camCtx.strokeStyle = "rgba(40, 220, 110, 0.95)";
+    camCtx.lineWidth = 3;
+    for (const [a, b] of CONNECTIONS) {
+      camCtx.beginPath(); camCtx.moveTo(lms[a].x * vw, lms[a].y * vh); camCtx.lineTo(lms[b].x * vw, lms[b].y * vh); camCtx.stroke();
+    }
+    for (const p of lms) {
+      camCtx.beginPath(); camCtx.arc(p.x * vw, p.y * vh, 4, 0, Math.PI * 2);
+      camCtx.fillStyle = "#ff4a4a"; camCtx.fill();
+    }
+  }
+}
+
+function camLoop() {
+  if (!camOn) return;
+  const now = performance.now();
+  if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+    lastVideoTime = video.currentTime;
+    const res = landmarker.detectForVideo(video, now);
+    handleResult(res, now);
+  }
+  requestAnimationFrame(camLoop);
+}
+
+// the larger hand in frame is treated as the dominant, signing hand
+function handleResult(res, now) {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const hands = res.landmarks || [];
+  drawLandmarks(hands, vw, vh);
+  if (!hands.length) {
+    if (now - lastSeen > 1000 && pendingWord) finishWord();
+    if (now - lastSeen > 400) stable = { label: null, frames: 0, done: false };
+    camGuess.textContent = "";
+    camSub.textContent = recording ? "Show your hand" : "";
+    renderBars([]);
+    return;
+  }
+  lastSeen = now;
+  const spaces = hands.map(l => toSpace(l, vw, vh));
+  const sizes = spaces.map(P => len(sub(P[9], P[0])));
+  const main = sizes.indexOf(Math.max(...sizes));
+  const P = spaces[main];
+  const other = spaces.length > 1 ? spaces[1 - main] : null;
+  const frame = {
+    t: now, feat: handFeatures(P), size: sizes[main], wrist: [P[0][0], P[0][1]],
+    second: other ? [other[0][0], other[0][1]] : null, index: [P[8][0], P[8][1]], pinky: [P[20][0], P[20][1]]
+  };
+  history.push(frame);
+  while (history.length && now - history[0].t > 1800) history.shift();
+
+  if (recording) { recording.frames.push(frame); return; }
+
+  const { ranked, best } = classifyStatic(P);
+  renderBars(ranked.slice(0, 3));
+  const recent = history.filter(f => now - f.t < 1200);
+  const travel = recent.reduce((s, f, i) => i ? s + Math.hypot(f.wrist[0] - recent[i - 1].wrist[0], f.wrist[1] - recent[i - 1].wrist[1]) : 0, 0) / frame.size;
+
+  if (travel > 1.4 && now > motionCooldown) {
+    const moving = classifyMotion(history.filter(f => now - f.t < 1600)) || builtinMotion(recent, ranked);
+    if (moving) { commit(moving); motionCooldown = now + 1300; stable = { label: moving, frames: 0, done: true }; return; }
+  }
+
+  const top = ranked[0];
+  const confident = top && top.p >= 0.45 && best < 2.6 && travel < 0.9;
+  camGuess.textContent = confident ? top.label : "…";
+  camSub.textContent = confident ? `${Math.round(top.p * 100)}% sure` : "hold still";
+  if (!confident) return;
+  if (stable.label === top.label) stable.frames++;
+  else stable = { label: top.label, frames: 1, done: false };
+  if (!stable.done && stable.frames >= 14) { stable.done = true; commit(top.label); }
+}
+
+// J and Z without training: an I-hand that drops and hooks, or a pointing hand that zigzags
+function builtinMotion(recent, ranked) {
+  if (recent.length < 8 || samples.some(s => s.kind === "motion" && (s.label === "J" || s.label === "Z"))) return null;
+  const size = recent[0].size;
+  const f = recent[recent.length - 1].feat;
+  const pointing = f[0] + f[1] + f[2] < 0.8 && f[3] + f[4] + f[9] + f[10] > 3;
+  const pinkyOnly = f[9] + f[10] + f[11] < 0.9 && f[0] + f[1] + f[3] + f[4] > 3;
+  if (pinkyOnly) {
+    const ys = recent.map(r => r.pinky[1]), xs = recent.map(r => r.pinky[0]);
+    if (Math.max(...ys) - Math.min(...ys) > 0.5 * size && Math.max(...xs) - Math.min(...xs) > 0.35 * size) return "J";
+  }
+  if (pointing) {
+    const xs = recent.map(r => r.index[0]);
+    let turns = 0, dir = 0;
+    for (let i = 2; i < xs.length; i++) {
+      const d = Math.sign(xs[i] - xs[i - 2]);
+      if (d && dir && d !== dir) turns++;
+      if (d) dir = d;
+    }
+    if (turns >= 2 && Math.max(...xs) - Math.min(...xs) > 0.6 * size) return "Z";
+  }
+  return null;
+}
+
+function renderBars(list) {
+  barsEl.innerHTML = list.map(r => `<div class="bar"><span>${escapeHtml(r.label)}</span><div class="track"><div class="fill" style="width:${Math.round(r.p * 100)}%"></div></div><span>${Math.round(r.p * 100)}%</span></div>`).join("");
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+function wordFor(label) {
+  const id = Object.keys(SIGNS).find(k => labelOf(k) === label || k === label);
+  return (id ? labelOf(id) : label).replace(/-/g, " ").toLowerCase();
+}
+
+// single letters build up a word; whole signs go straight into the sentence
+function commit(label) {
+  if (label.length === 1) {
+    pendingWord += label;
+  } else {
+    if (pendingWord) finishWord();
+    const w = wordFor(label);
+    committedText += w + " ";
+    if (autoSpeak.checked) speak(w);
+  }
+  renderOutput();
+}
+function finishWord() {
+  if (!pendingWord) return;
+  const w = pendingWord.toLowerCase();
+  committedText += w + " ";
+  pendingWord = "";
+  if (autoSpeak.checked) speak(w);
+  renderOutput();
+}
+function renderOutput() {
+  outputEl.innerHTML = `${escapeHtml(committedText)}<span class="pending">${escapeHtml(pendingWord)}</span>`;
+}
+function speak(text) {
+  if (!("speechSynthesis" in window) || !text.trim()) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "en-US";
+  speechSynthesis.speak(u);
+}
+
+document.getElementById("spaceBtn").addEventListener("click", () => { pendingWord ? finishWord() : (committedText += " ", renderOutput()); });
+document.getElementById("backBtn").addEventListener("click", () => {
+  if (pendingWord) pendingWord = pendingWord.slice(0, -1);
+  else committedText = committedText.replace(/\s*\S*\s*$/, committedText.trimEnd().includes(" ") ? " " : "");
+  renderOutput();
+});
+document.getElementById("clearBtn").addEventListener("click", () => { committedText = ""; pendingWord = ""; renderOutput(); });
+document.getElementById("speakBtn").addEventListener("click", () => speak((committedText + pendingWord).trim()));
+
+// training: record a few still frames or a short movement for any label
+const trainLabel = document.getElementById("trainLabel");
+const trainKind = document.getElementById("trainKind");
+const recordBtn = document.getElementById("recordBtn");
+const labels = [...("ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("")), "I LOVE YOU", ...Object.keys(SIGNS).filter(k => k !== "ILY").map(labelOf).sort()];
+trainLabel.innerHTML = labels.map(l => `<option>${escapeHtml(l)}</option>`).join("");
+trainLabel.addEventListener("change", () => {
+  const l = trainLabel.value;
+  const still = l.length === 1 ? !"JZ".includes(l) : ["I LOVE YOU"].includes(l);
+  trainKind.value = still ? "static" : "motion";
+});
+
+function renderCounts() {
+  const by = {};
+  for (const s of samples) { const k = `${s.label} (${s.kind === "motion" ? "moving" : "still"})`; by[k] = (by[k] || 0) + 1; }
+  const keys = Object.keys(by).sort();
+  document.getElementById("counts").textContent = keys.length ? keys.map(k => `${k}: ${by[k]}`).join(" · ") : "No samples yet.";
+}
+
+recordBtn.addEventListener("click", async () => {
+  if (!camOn) { camStatus.textContent = "Start the camera first."; return; }
+  if (recording) return;
+  recordBtn.disabled = true;
+  const label = trainLabel.value, kind = trainKind.value;
+  for (const n of ["3", "2", "1"]) { countdownEl.textContent = n; await new Promise(r => setTimeout(r, 650)); }
+  countdownEl.textContent = kind === "motion" ? "Go" : "Hold";
+  recording = { frames: [] };
+  await new Promise(r => setTimeout(r, kind === "motion" ? 1600 : 1200));
+  const frames = recording.frames;
+  recording = null;
+  countdownEl.textContent = "";
+  recordBtn.disabled = false;
+  if (frames.length < 6) { camStatus.textContent = "Didn’t see a hand clearly. Try again with your hand fully in view."; return; }
+  if (kind === "static") {
+    const step = Math.max(1, Math.floor(frames.length / 8));
+    for (let i = 0; i < frames.length; i += step) samples.push({ label, kind, data: frames[i].feat });
+  } else {
+    samples.push({ label, kind, data: resample(motionFrames(frames), 20) });
+  }
+  saveSamples();
+  camStatus.textContent = `Saved a ${kind === "motion" ? "moving" : "still"} sample for ${label}. Three to five samples per sign works well.`;
+});
+
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(samples)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "signbridge-samples.json";
+  a.click();
+});
+const importFile = document.getElementById("importFile");
+document.getElementById("importBtn").addEventListener("click", () => importFile.click());
+importFile.addEventListener("change", async () => {
+  const file = importFile.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (Array.isArray(data)) { samples = samples.concat(data.filter(s => s.label && s.kind && s.data)); saveSamples(); }
+  } catch (e) { camStatus.textContent = "That file isn’t a samples export."; }
+  importFile.value = "";
+});
+document.getElementById("wipeBtn").addEventListener("click", () => {
+  if (!samples.length) return;
+  samples = [];
+  saveSamples();
+});
+
+renderCounts();
+renderOutput();
+</script>
+</body>
+</html>
